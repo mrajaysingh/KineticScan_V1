@@ -1,7 +1,5 @@
 <div align="center">
   <img src="./Assets/logo.png" alt="KineticScan Logo" width="300"/>
-
-  <h1>KineticScan</h1>
   
   <p>An Enterprise-Grade, Automated Perimeter Security Scanner and Reconnaissance Platform.</p>
 
