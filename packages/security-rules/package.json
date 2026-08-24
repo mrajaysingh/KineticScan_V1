@@ -1,0 +1,16 @@
+{
+  "name": "@skyber/security-rules",
+  "version": "1.0.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@skyber/shared": "*",
+    "@skyber/scanner-core": "*"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5"
+  }
+}

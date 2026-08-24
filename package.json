@@ -1,0 +1,22 @@
+{
+  "name": "skyber-security-scanner",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "workers/*",
+    "services/*"
+  ],
+  "scripts": {
+    "dev:db": "docker-compose up -d",
+    "dev:api": "npm run dev --workspace=apps/api",
+    "dev:web": "npm run dev --workspace=apps/web",
+    "dev:worker": "npm run dev --workspace=workers/scanner",
+    "db:generate": "npm run db:generate --workspace=packages/database",
+    "db:push": "npm run db:push --workspace=packages/database"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

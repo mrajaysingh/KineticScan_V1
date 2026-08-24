@@ -1,0 +1,190 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Target {
+  id                String   @id @default(uuid())
+  domain            String
+  normalized_domain String   @unique
+  created_at        DateTime @default(now())
+  last_scanned_at   DateTime?
+  scans             Scan[]
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  password_hash String
+  tier          String   @default("FREE")
+  created_at    DateTime @default(now())
+  scans         Scan[]
+}
+
+// ─── Scan State Machine ──────────────────────────────────────────────────────
+// QUEUED → INITIALIZING → RUNNING → CANCEL_REQUESTED → CANCELLED
+//                               ↓
+//                         AGGREGATING → GENERATING_REPORT → COMPLETED
+//                               ↓
+//                            FAILED
+
+model Scan {
+  id                String   @id @default(uuid())
+  target_id         String
+  user_id           String?
+  session_ip        String?
+  device_id         String?
+
+  // State machine
+  status            String   @default("QUEUED")
+  // Valid: QUEUED | INITIALIZING | RUNNING | CANCEL_REQUESTED |
+  //        AGGREGATING | GENERATING_REPORT | COMPLETED | FAILED | CANCELLED
+
+  // Timestamps
+  started_at        DateTime @default(now())
+  completed_at      DateTime?
+  updated_at        DateTime @updatedAt
+
+  // Audit output
+  score             Int?
+  grade             String?
+
+  // Reproducibility: write-once at scan creation, never mutated
+  scanner_version   String?
+  ruleset_version   String?
+  resolved_ip       String?
+  snapshot          Json?    // ScanSnapshot shape
+  snapshot_hash     String?  // SHA-256(canonicalized snapshot JSON)
+
+  // Scan mode: PASSIVE (default) or ACTIVE (Beast Mode)
+  scan_mode         String   @default("PASSIVE")
+
+  // Relations
+  target            Target          @relation(fields: [target_id], references: [id], onDelete: Cascade)
+  user              User?           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  findings          ScanFinding[]
+  technologies      Technology[]
+  engine_statuses   ScanEngineStatus[]
+  logs              ScanLog[]
+  artifacts         ScanArtifact[]
+}
+
+// ─── Per-Engine Progress Tracking ────────────────────────────────────────────
+model ScanEngineStatus {
+  id                  String    @id @default(uuid())
+  scan_id             String
+  engine_code         String    // "ENG-01" … "ENG-06"
+
+  // Engine state
+  status              String    @default("PENDING")
+  // Valid: PENDING | RUNNING | COMPLETED | FAILED | SKIPPED
+  skip_reason         String?   // NO_HTTPS | DEPENDENCY_FAILED | NOT_APPLICABLE | CANCELLED
+  attempt_count       Int       @default(0)
+
+  // Health
+  last_heartbeat_at   DateTime?
+
+  // Timing
+  started_at          DateTime?
+  completed_at        DateTime?
+
+  // Output
+  finding_count       Int       @default(0)
+
+  // Failure info
+  error_code          String?   // TIMEOUT | NETWORK_ERROR | WORKER_CRASH | PARSE_ERROR
+  error_message       String?
+
+  scan                Scan      @relation(fields: [scan_id], references: [id], onDelete: Cascade)
+
+  @@unique([scan_id, engine_code]) // Idempotency boundary — safe to re-upsert
+}
+
+// ─── Real-Time Presentation Events (safe for display) ────────────────────────
+model ScanLog {
+  id          String   @id @default(uuid())
+  scan_id     String
+  sequence    Int      // Monotonically increasing via Redis INCR; gaps are OK
+  timestamp   DateTime @default(now())
+  engine      String?  // "ENG-01"…"ENG-06" | "CORE" | null
+  level       String   // INFO | OK | WARN | ERROR
+  event_type  String   // ENGINE_STARTED | ARTIFACT_STORED | FINDING_CREATED | ENGINE_COMPLETED | etc.
+  message     String   // Presentation-safe. No raw secrets, no raw record values.
+  metadata    Json?    // Typed structured data only
+
+  scan        Scan     @relation(fields: [scan_id], references: [id], onDelete: Cascade)
+
+  @@index([scan_id, sequence]) // Fast tail queries: WHERE sequence > N
+}
+
+// ─── Raw Engine Artifacts (not displayed to users) ───────────────────────────
+model ScanArtifact {
+  id            String   @id @default(uuid())
+  scan_id       String
+  engine_code   String   // Which engine produced this artifact
+  artifact_type String   // HTTP_RESPONSE | TLS_RESULT | DNS_RESULT | TECHNOLOGY_LIST | CLIENT_SCRIPT_RESULT
+  data          Json     // Raw structured output — never exposed in UI
+  created_at    DateTime @default(now())
+
+  scan          Scan     @relation(fields: [scan_id], references: [id], onDelete: Cascade)
+
+  @@unique([scan_id, artifact_type]) // One artifact type per scan
+}
+
+// ─── Global Finding Catalog ──────────────────────────────────────────────────
+model Finding {
+  id              String   @id @default(uuid())
+  rule_id         String   @unique
+  rule_version    Int      @default(1)  // Increment when rule logic changes
+  category        String
+  title           String
+  severity        String
+  description     String
+  impact          String
+  recommendation  String
+  references      Json
+  scan_findings   ScanFinding[]
+}
+
+// ─── Scan-Specific Finding Instance ─────────────────────────────────────────
+model ScanFinding {
+  id          String   @id @default(uuid())
+  scan_id     String
+  finding_id  String
+  fingerprint String   // SHA-256(scan_id + rule_id + normalized_resource + evidence)
+  evidence    String   // Raw CVE ID, header name, etc.
+  metadata    Json?    // Structured evidence: { maskedValue, file, confidence, ... }
+
+  scan        Scan     @relation(fields: [scan_id], references: [id], onDelete: Cascade)
+  finding     Finding  @relation(fields: [finding_id], references: [id], onDelete: Cascade)
+
+  @@unique([scan_id, fingerprint]) // Idempotent upsert key — safe for retries
+  @@index([scan_id])
+}
+
+// ─── Technology Catalog ──────────────────────────────────────────────────────
+model Technology {
+  id              String   @id @default(uuid())
+  scan_id         String
+  name            String
+  category        String
+  version         String?
+  confidence      String
+  scan            Scan     @relation(fields: [scan_id], references: [id], onDelete: Cascade)
+  vulnerabilities Vulnerability[]
+}
+
+model Vulnerability {
+  id            String     @id @default(uuid())
+  tech_id       String
+  cve_id        String
+  severity      String
+  summary       String
+  metadata      Json?
+  technology    Technology @relation(fields: [tech_id], references: [id], onDelete: Cascade)
+}

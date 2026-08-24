@@ -1,0 +1,23 @@
+{
+  "name": "@skyber/scanner-worker",
+  "version": "1.0.0",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "ts-node src/index.ts"
+  },
+  "dependencies": {
+    "@skyber/database": "*",
+    "@skyber/scanner-core": "*",
+    "@skyber/security-rules": "*",
+    "@skyber/shared": "*",
+    "bullmq": "^5.0.0",
+    "dotenv": "^17.4.2",
+    "ioredis": "^5.3.0"
+  },
+  "devDependencies": {
+    "ts-node": "^10.9.2",
+    "typescript": "^5.4.5"
+  }
+}
