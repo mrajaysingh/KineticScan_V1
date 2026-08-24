@@ -22,14 +22,20 @@ export default async function Header() {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
+  const limit = isAuthenticated ? 7 : 2;
+
   const priorScans = await prisma.scan.count({
     where: {
       started_at: { gte: today },
-      OR: [
-        { session_ip: ip },
-        ...(deviceId ? [{ device_id: deviceId }] : []),
-        ...(session?.userId ? [{ user_id: session.userId }] : [])
-      ]
+      ...(session?.userId
+        ? { user_id: session.userId }
+        : {
+            OR: [
+              ...(deviceId ? [{ device_id: deviceId }] : []),
+              ...(ip && !['unknown', '::1', '127.0.0.1'].includes(ip) ? [{ session_ip: ip }] : [])
+            ]
+          }
+      )
     }
   });
 
@@ -59,7 +65,7 @@ export default async function Header() {
              <div className="bg-white/10 text-white text-xs font-semibold px-3 py-1.5 rounded-full border border-white/10">
                {process.env.DISABLE_SCAN_LIMIT === "true" 
                  ? "Unlimited Scans (Testing)" 
-                 : `${priorScans} / 2 Free Scans Used`}
+                 : `${priorScans} / ${limit} Free Scans Used`}
              </div>
           </div>
           {isAuthenticated ? (

@@ -14,7 +14,7 @@ export default function PricingPage() {
             <h3 className="text-xl font-bold">Free Tier</h3>
             <p className="text-2xl font-semibold mt-2">$0</p>
             <ul className="mt-6 space-y-3 text-muted-foreground">
-              <li>• 1 Initial Free Scan</li>
+              <li>• 2 Daily Free Scans (7 if Logged In)</li>
               <li>• Top-level Security Score</li>
               <li>• Basic Status Check</li>
             </ul>

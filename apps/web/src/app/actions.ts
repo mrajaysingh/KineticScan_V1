@@ -56,17 +56,22 @@ export async function initializeScan(formData: FormData) {
   const priorScans = await prisma.scan.count({
     where: {
       started_at: { gte: today },
-      OR: [
-        { session_ip: ip },
-        { device_id: deviceId },
-        ...(userId ? [{ user_id: userId }] : [])
-      ]
+      ...(userId
+        ? { user_id: userId }
+        : {
+            OR: [
+              { device_id: deviceId },
+              ...(ip && !['unknown', '::1', '127.0.0.1'].includes(ip) ? [{ session_ip: ip }] : [])
+            ]
+          }
+      )
     }
   });
 
   const disableLimit = process.env.DISABLE_SCAN_LIMIT === "true";
+  const limit = userId ? 7 : 2;
 
-  if (!disableLimit && priorScans >= 2) {
+  if (!disableLimit && priorScans >= limit) {
     redirect("/pricing?limit_reached=true");
   }
 
