@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./assets/logo.png" alt="KineticScan Logo" width="300"/>
+  <img src="./Assets/logo.png" alt="KineticScan Logo" width="300"/>
 
   <h1>KineticScan</h1>
   
