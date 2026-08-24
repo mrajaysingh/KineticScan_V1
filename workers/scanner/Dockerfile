@@ -23,6 +23,6 @@ COPY . .
 
 # Build packages and worker
 RUN npx prisma generate --schema=./packages/database/prisma/schema.prisma
-RUN npm run build --workspace=packages/database --workspace=packages/scanner-core --workspace=packages/security-rules --workspace=packages/shared --workspace=workers/scanner
+RUN npm run build --workspace=packages/shared && npm run build --workspace=packages/database && npm run build --workspace=packages/scanner-core && npm run build --workspace=packages/security-rules && npm run build --workspace=workers/scanner
 # Set the command to run the worker
 CMD ["node", "workers/scanner/dist/index.js"]

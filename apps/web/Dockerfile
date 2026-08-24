@@ -27,8 +27,8 @@ ENV NODE_ENV production
 # Generate Prisma client
 RUN npm run db:generate
 
-# Build the web application
-RUN npm run build --workspace=apps/web
+# Build packages and the web application
+RUN npm run build --workspace=packages/shared && npm run build --workspace=packages/database && npm run build --workspace=apps/web
 
 FROM node:20-alpine AS runner
 
