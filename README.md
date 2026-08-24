@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="https://raw.githubusercontent.com/mrajaysingh/KineticScan_V1/main/apps/web/public/logo-print.svg" alt="KineticScan Logo" width="200"/>
+  <img src="./assets/logo.svg" alt="KineticScan Logo" width="200"/>
 
   <h1>KineticScan</h1>
   
